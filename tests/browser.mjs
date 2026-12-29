@@ -29,6 +29,13 @@ const fit=async(width,height)=>{
 try {
   await page.goto(process.env.BASE_URL||'http://127.0.0.1:5173/');
   await canvas.waitFor();
+  assert.match(await page.locator('.scenario-bar').innerText(),/Get all 300 students fed with time to eat/);
+  for(const step of ['Run lunch','Fix the lines','Compare'])assert.ok(await button(step).isVisible());
+  assert.equal(await page.locator('.metrics-grid .metric').count(),3);
+  assert.equal(await page.getByLabel('View').count(),0);
+  assert.equal(await button('Settings').count(),0);
+  assert.equal(await page.locator('.build-panel').count(),0);
+  await button('Advanced').click();
   await fit(1280,720);await fit(1440,900);
   assert.equal(await budget(),'$3,500');
   const layout=await canvas.evaluate(c=>c.toDataURL());await page.getByLabel('View').selectOption('seats');assert.notEqual(await canvas.evaluate(c=>c.toDataURL()),layout,'seat locations render before playback');await page.getByLabel('View').selectOption('none');
@@ -50,10 +57,10 @@ try {
   for(const overlay of ['queue','traffic','seats','none'])await page.getByLabel('View').selectOption(overlay);await page.waitForTimeout(900);await fit(1280,720);await button('Pause').click();const paused=await clock();assert.notEqual(paused,'0:00');await page.waitForTimeout(400);assert.equal(await clock(),paused);
   await button('Resume').click();await button('Restart simulation').click();assert.equal(await clock(),'0:00');assert.equal(await page.getByLabel('View').inputValue(),'none');
   await load(/The Monday Rush/);
-  await button('Optimize cafeteria').click();await button('Start optimization').click();await button('Cancel').click();assert.equal(await button('Optimize cafeteria').isEnabled(),true);
-  await button('Run to end').click();await dialog.waitFor({timeout:45000});assert.match(await dialog.innerText(),/Completed run/);const baselineRows=await dialog.locator('.results-table tbody tr').allTextContents();const csvPromise=page.waitForEvent('download');await button('Export CSV').click();const csv=await readFile(await(await csvPromise).path(),'utf8');assert.match(csv,/seed,42/);assert.match(csv,/population,300/);assert.match(csv,/served,\d+/);await button('Save baseline').click();
+  await button('Fix the lines').click();await button('Start optimization').click();await button('Cancel').click();assert.equal(await button('Fix the lines').isEnabled(),true);
+  await button('Run lunch').click();await dialog.waitFor({timeout:45000});assert.match(await dialog.innerText(),/Completed run/);const baselineRows=await dialog.locator('.results-table tbody tr').allTextContents();const csvPromise=page.waitForEvent('download');await button('Export CSV').click();const csv=await readFile(await(await csvPromise).path(),'utf8');assert.match(csv,/seed,42/);assert.match(csv,/population,300/);assert.match(csv,/served,\d+/);await button('Save baseline').click();
   const optimize=async(restricted=false)=>{
-    await button('Optimize cafeteria').click();
+    await button('Fix the lines').click();
     if(restricted){await dialog.getByLabel('Allow staggered student arrivals').uncheck();await dialog.getByLabel('Allow physical changes within budget').uncheck()}
     await button('Start optimization').click();
     await page.getByRole('heading',{name:'Simulation results'}).waitFor({timeout:120000});
@@ -64,14 +71,14 @@ try {
   await optimize();
   assert.match(await dialog.innerText(),/Validated recommendation/);
   const costRow=dialog.locator('.results-table').last().getByRole('row').filter({hasText:'Additional cost'});
-  const value=await costRow.locator('td').nth(2).innerText();const spent=Number(value.replace(/[^0-9]/g,''));assert.ok(spent>=0&&spent<=3500);const servedRow=dialog.locator('.results-table').last().getByRole('row').filter({hasText:'Students served'});const servedBefore=await servedRow.locator('td').nth(1).innerText();assert.ok(baselineRows.some(row=>row.includes('Students served')&&row.includes(servedBefore)));await dialog.getByText('Validation across three seeds').click();assert.equal(await dialog.locator('.results-table').first().locator('tbody tr').count(),3);await button('Apply recommendation').click();assert.equal(await budget(),'$'+(3500-spent).toLocaleString('en-US'));assert.match(await page.locator('.map-footer').innerText(),/\d+ counters \/ \d+ usable seats/);await fit(1280,720);
-  await button('Run simulation').or(button('Replay')).click();await button('Pause').click();assert.equal(await button('Results').isDisabled(),true,'replay must not show stale recommendation');
+  const value=await costRow.locator('td').nth(2).innerText();const spent=Number(value.replace(/[^0-9]/g,''));assert.ok(spent>=0&&spent<=3500);const servedRow=dialog.locator('.results-table').last().getByRole('row').filter({hasText:'Students served'});const servedBefore=await servedRow.locator('td').nth(1).innerText();assert.ok(baselineRows.some(row=>row.includes('Students served')&&row.includes(servedBefore)));await dialog.getByText('Validation across three seeds').click();assert.equal(await dialog.locator('details').filter({hasText:'Validation across three seeds'}).last().locator('tbody tr').count(),3);await button('Apply recommendation').click();assert.equal(await budget(),'$'+(3500-spent).toLocaleString('en-US'));assert.match(await page.locator('.map-footer').innerText(),/\d+ counters \/ \d+ usable seats/);await fit(1280,720);
+  await button('Run simulation').or(button('Replay')).click();await button('Pause').click();assert.equal(await button('Compare').isDisabled(),true,'replay must not show stale recommendation');
   await load(/The Monday Rush/);
   await optimize(true);assert.equal(await dialog.locator('.results-table').last().getByRole('row').filter({hasText:'Additional cost'}).locator('td').nth(2).innerText(),'$0');
   await button('Close dialog').click();await page.getByLabel('View').selectOption('none');const finalLayout=await canvas.evaluate(c=>c.toDataURL());await page.getByLabel('View').selectOption('seats');assert.notEqual(await canvas.evaluate(c=>c.toDataURL()),finalLayout,'seat locations render after worker completion');
   await load(/Challenges/);await page.getByLabel('Select challenge').selectOption('budget');assert.equal(await budget(),'$0');await button('Settings').click();assert.equal(await dialog.getByLabel('Improvement budget (USD)').isDisabled(),true);assert.equal(await dialog.getByLabel('Student population').isDisabled(),true);await button('Done').click();await choose('Queue barrier');await clickCell(28,4);assert.equal(await budget(),'$0');
   await load(/Blank cafeteria/);assert.equal(await budget(),'$15,000');assert.equal(await button('Run simulation').isDisabled(),true);
-  await load(/The Monday Rush/);assert.equal(await clock(),'0:00');assert.equal(await button('Results').isDisabled(),true);assert.equal(await button('10×').getAttribute('aria-pressed'),'true');
+  await load(/The Monday Rush/);assert.equal(await clock(),'0:00');assert.equal(await button('Compare').isDisabled(),true);assert.equal(await button('10×').getAttribute('aria-pressed'),'true');
   await button('Settings').click();await dialog.getByLabel('Scenario name').fill('Regression scenario');await button('Done').click();await button('Save').click();await button('Load').click();await dialog.getByRole('heading',{name:'Saved scenarios'}).waitFor();
   const jsonPromise=page.waitForEvent('download');await button('Export JSON').click();const json=await readFile(await(await jsonPromise).path(),'utf8');assert.equal(JSON.parse(json).name,'Regression scenario');
   await dialog.locator('input[type=file]').setInputFiles({name:'invalid.json',mimeType:'application/json',buffer:Buffer.from('{"version":0}')});await page.getByText('Scenario values or version are invalid.').waitFor();
