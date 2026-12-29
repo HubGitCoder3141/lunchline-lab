@@ -50,10 +50,10 @@ try {
   for(const overlay of ['queue','traffic','seats','none'])await page.getByLabel('View').selectOption(overlay);await page.waitForTimeout(900);await fit(1280,720);await button('Pause').click();const paused=await clock();assert.notEqual(paused,'0:00');await page.waitForTimeout(400);assert.equal(await clock(),paused);
   await button('Resume').click();await button('Restart simulation').click();assert.equal(await clock(),'0:00');assert.equal(await page.getByLabel('View').inputValue(),'none');
   await load(/The Monday Rush/);
-  await button('Optimize layout').click();await button('Start optimization').click();await button('Cancel').click();assert.equal(await button('Optimize layout').isEnabled(),true);
+  await button('Optimize cafeteria').click();await button('Start optimization').click();await button('Cancel').click();assert.equal(await button('Optimize cafeteria').isEnabled(),true);
   await button('Run to end').click();await dialog.waitFor({timeout:45000});assert.match(await dialog.innerText(),/Completed run/);const baselineRows=await dialog.locator('.results-table tbody tr').allTextContents();const csvPromise=page.waitForEvent('download');await button('Export CSV').click();const csv=await readFile(await(await csvPromise).path(),'utf8');assert.match(csv,/seed,42/);assert.match(csv,/population,300/);assert.match(csv,/served,\d+/);await button('Save baseline').click();
   const optimize=async(restricted=false)=>{
-    await button('Optimize layout').click();
+    await button('Optimize cafeteria').click();
     if(restricted){await dialog.getByLabel('Allow staggered student arrivals').uncheck();await dialog.getByLabel('Allow physical changes within budget').uncheck()}
     await button('Start optimization').click();
     await page.getByRole('heading',{name:'Simulation results'}).waitFor({timeout:120000});
