@@ -22,9 +22,30 @@ export function reachableCells(nav:Navigation,start:number):Set<number>{
  for(let i=0;i<queue.length;i++)for(const n of nav.neighbors(queue[i]))if(!visited.has(n)){visited.add(n);queue.push(n)}
  return visited;
 }
+// Allocate service fronts before extending lanes: shared fronts and door queues
+// can otherwise cause independent FIFO stations to claim the same space.
+export function stationLanes(s:Scenario,nav=new Navigation(s)):Map<string,number[]>{
+ const entrances=s.objects.filter(o=>o.kind==='entrance').flatMap(o=>nav.ports(o));
+ const used=new Set(s.objects.filter(o=>o.kind==='entrance'||o.kind==='exit').flatMap(o=>nav.ports(o)));
+ const connected=entrances.length?reachableCells(nav,entrances[0]):null;
+ const stations=s.objects.filter(o=>o.kind==='station');
+ const raw=new Map(stations.map(o=>[o.id,nav.station(o)]));
+ const lanes=new Map<string,number[]>();
+ for(const o of stations){
+   const preferred=raw.get(o.id)![0];
+   const front=[preferred,...nav.nearby(o)].find(c=>c!==undefined&&!used.has(c)&&(!connected||connected.has(c)));
+   const lane=front===undefined?[]:[front];lanes.set(o.id,lane);if(front!==undefined)used.add(front);
+ }
+ for(const o of stations){
+   const lane=lanes.get(o.id)!,proposed=raw.get(o.id)!;
+   if(!lane.length||lane[0]!==proposed[0])continue;
+   for(const c of proposed.slice(1)){if(used.has(c)||connected&&!connected.has(c))break;lane.push(c);used.add(c)}
+ }
+ return lanes;
+}
 export function layoutSeats(s:Scenario,nav=new Navigation(s)){
  const doors=s.objects.filter(o=>o.kind==='entrance'||o.kind==='exit').flatMap(o=>nav.ports(o));
- const queueCells=new Set(s.objects.filter(o=>o.kind==='station').flatMap(o=>nav.station(o)));
+ const queueCells=new Set([...stationLanes(s,nav).values()].flat());
  const reserved=new Set([...doors,...queueCells]);const entrances=s.objects.filter(o=>o.kind==='entrance').flatMap(o=>nav.ports(o));
  const accessible=entrances.length?reachableCells(nav,entrances[0]):null;
  const seats:{cell:number;table:string;agent:number}[]=[];
@@ -42,7 +63,7 @@ export function layoutErrors(s:Scenario):string[]{
    const connected=reachableCells(nav,entrances[0]);
    if(entrances.some(c=>!connected.has(c)))errors.push('An entrance is disconnected from the cafeteria.');
    if(exits.some(c=>!connected.has(c)))errors.push('An exit is blocked.');
-   for(const o of stations)if(!connected.has(nav.station(o)[0]))errors.push('A serving counter cannot be reached from an entrance.');
+   const lanes=stationLanes(s,nav);for(const o of stations)if(!connected.has(lanes.get(o.id)?.[0]??-1))errors.push('A serving counter cannot be reached from an entrance.');
    const seats=layoutSeats(s,nav);
    if(tables.length&&!seats.length)errors.push('No usable dining seats.');
    if(tables.some(o=>!nav.nearby(o).some(c=>connected.has(c))))errors.push('A dining table is inaccessible.');

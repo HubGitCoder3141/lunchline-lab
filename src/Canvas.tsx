@@ -1,7 +1,7 @@
 import {useEffect,useRef,useState} from 'react';
 import {dims,OBJECTS,key,type Scenario,type ObjectItem,type Point,type Kind,placementError,purchaseError,uniqueObjectId} from './model';
-import {Navigation,layoutSeats} from './navigation';
-import type {Simulation,Result} from './engine';
+import {Navigation,layoutSeats,stationLanes} from './navigation';
+import {occupiedOverflowSlots,type Simulation,type Result} from './engine';
 export type Overlay='none'|'heat'|'queue'|'traffic'|'seats';
 export type Tool='select'|'move'|'delete'|Kind;
 const C=32,M=26;
@@ -42,8 +42,8 @@ export function FloorCanvas({scenario:s,simulation:sim,result,revision,playing=f
  for(let y=0;y<s.height;y++)for(let x=0;x<s.width;x++){ctx.fillStyle=(x+y)%2?'#f5f5f5':'#FFFFFF';ctx.fillRect(M+x*C,M+y*C,C,C);ctx.strokeStyle='#dedede';ctx.lineWidth=.9;ctx.strokeRect(M+x*C,M+y*C,C,C)}
  const data=overlay==='heat'?(sim?.heat??result?.heat):overlay==='traffic'?(sim?.traffic??result?.traffic):null;
  if(data){const max=heatMax??Math.max(1,...data);data.forEach((v,i)=>{if(!v)return;const p=v/max;ctx.fillStyle='rgba('+ (overlay==='heat'?'217,58,43':'36,72,184')+','+Math.min(.78,Math.sqrt(p)*.8)+')';ctx.fillRect(M+i%s.width*C,M+Math.floor(i/s.width)*C,C,C)})}
- const stations=sim?.stations??s.objects.filter(o=>o.kind==='station').map(o=>({object:o,cells:nav.station(o),queue:[],overflowCells:[]}));
- if(overlay==='queue')for(const st of stations){for(const [i,c] of [...st.cells,...st.overflowCells.slice(0,Math.max(0,st.queue.length-st.cells.length))].entries()){ctx.strokeStyle=i<st.cells.length?'#2448B8':'#D93A2B';ctx.setLineDash([4,3]);ctx.strokeRect(M+c%s.width*C+3,M+Math.floor(c/s.width)*C+3,C-6,C-6);ctx.setLineDash([]);ctx.fillStyle='#2448B8';ctx.font='10px sans-serif';ctx.fillText(String(i+1),M+c%s.width*C+6,M+Math.floor(c/s.width)*C+12)}}
+ const lanes=sim?null:stationLanes(s,nav);const stations=sim?.stations??s.objects.filter(o=>o.kind==='station').map(o=>({object:o,cells:lanes?.get(o.id)??[],queue:[],overflowCells:[],active:-1}));
+ if(overlay==='queue')for(const st of stations){for(const [i,c] of [...st.cells,...st.overflowCells.slice(0,occupiedOverflowSlots(st))].entries()){ctx.strokeStyle=i<st.cells.length?'#2448B8':'#D93A2B';ctx.setLineDash([4,3]);ctx.strokeRect(M+c%s.width*C+3,M+Math.floor(c/s.width)*C+3,C-6,C-6);ctx.setLineDash([]);ctx.fillStyle='#2448B8';ctx.font='10px sans-serif';ctx.fillText(String(i+1),M+c%s.width*C+6,M+Math.floor(c/s.width)*C+12)}}
  for(const o of s.objects)renderObject(ctx,o,selected===o.id,mini);
  stations.forEach((st,i)=>{if(mini)return;const [w]=dims(st.object);ctx.font='600 15px Segoe UI, sans-serif';ctx.textAlign='center';ctx.fillStyle='#1C1C1C';ctx.fillText('Counter '+(i+1),M+(st.object.x+w/2)*C,M+st.object.y*C-5)})
  if(overlay==='seats')for(const seat of sim?.seats??staticSeats){const x=M+(seat.cell%s.width+.5)*C,y=M+(Math.floor(seat.cell/s.width)+.5)*C;ctx.fillStyle=seat.agent<0?'#2448B8':'#FFD95A';ctx.beginPath();ctx.arc(x,y,7,0,Math.PI*2);ctx.fill();ctx.fillStyle='#fff';ctx.font='bold 9px sans-serif';ctx.textAlign='center';ctx.fillText(seat.agent<0?'+':'•',x,y+3)}

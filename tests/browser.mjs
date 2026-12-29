@@ -31,7 +31,7 @@ try {
   await canvas.waitFor();
   await fit(1280,720);await fit(1440,900);
   assert.equal(await budget(),'$3,500');
-  const layout=await canvas.evaluate(c=>c.toDataURL());await page.getByLabel('Visualization overlay').selectOption('seats');assert.notEqual(await canvas.evaluate(c=>c.toDataURL()),layout,'seat locations render before playback');await page.getByLabel('Visualization overlay').selectOption('none');
+  const layout=await canvas.evaluate(c=>c.toDataURL());await page.getByLabel('View').selectOption('seats');assert.notEqual(await canvas.evaluate(c=>c.toDataURL()),layout,'seat locations render before playback');await page.getByLabel('View').selectOption('none');
   const choose=async name=>page.locator('.object').filter({hasText:name}).click();
   await choose('Queue barrier');await clickCell(28,4);assert.equal(await budget(),'$3,450');
   await clickCell(28,4);assert.equal(await budget(),'$3,450','overlap cannot charge twice');
@@ -46,9 +46,9 @@ try {
   assert.match(await page.locator('.scenario-info').innerText(),/325/);
   await button('Run simulation').click();
   for(const speed of ['1×','2×','5×','10×']){await button(speed).click();assert.equal(await button(speed).getAttribute('aria-pressed'),'true')}
-  for(let i=0;i<4;i++){await button('Heatmap').click();assert.equal(await button('Heatmap').getAttribute('aria-pressed'),String(i%2===0))}
-  for(const overlay of ['queue','traffic','seats','none'])await page.getByLabel('Visualization overlay').selectOption(overlay);await page.waitForTimeout(900);await fit(1280,720);await button('Pause').click();const paused=await clock();assert.notEqual(paused,'0:00');await page.waitForTimeout(400);assert.equal(await clock(),paused);
-  await button('Resume').click();await button('Restart simulation').click();assert.equal(await clock(),'0:00');assert.equal(await button('Heatmap').getAttribute('aria-pressed'),'false');
+  for(let i=0;i<4;i++){const v=i%2===0?'heat':'none';await page.getByLabel('View').selectOption(v);assert.equal(await page.getByLabel('View').inputValue(),v)}
+  for(const overlay of ['queue','traffic','seats','none'])await page.getByLabel('View').selectOption(overlay);await page.waitForTimeout(900);await fit(1280,720);await button('Pause').click();const paused=await clock();assert.notEqual(paused,'0:00');await page.waitForTimeout(400);assert.equal(await clock(),paused);
+  await button('Resume').click();await button('Restart simulation').click();assert.equal(await clock(),'0:00');assert.equal(await page.getByLabel('View').inputValue(),'none');
   await load(/The Monday Rush/);
   await button('Optimize layout').click();await button('Start optimization').click();await button('Cancel').click();assert.equal(await button('Optimize layout').isEnabled(),true);
   await button('Run to end').click();await dialog.waitFor({timeout:45000});assert.match(await dialog.innerText(),/Completed run/);const baselineRows=await dialog.locator('.results-table tbody tr').allTextContents();const csvPromise=page.waitForEvent('download');await button('Export CSV').click();const csv=await readFile(await(await csvPromise).path(),'utf8');assert.match(csv,/seed,42/);assert.match(csv,/population,300/);assert.match(csv,/served,\d+/);await button('Save baseline').click();
@@ -68,7 +68,7 @@ try {
   await button('Run simulation').or(button('Replay')).click();await button('Pause').click();assert.equal(await button('Results').isDisabled(),true,'replay must not show stale recommendation');
   await load(/The Monday Rush/);
   await optimize(true);assert.equal(await dialog.locator('.results-table').last().getByRole('row').filter({hasText:'Additional cost'}).locator('td').nth(2).innerText(),'$0');
-  await button('Close dialog').click();await page.getByLabel('Visualization overlay').selectOption('none');const finalLayout=await canvas.evaluate(c=>c.toDataURL());await page.getByLabel('Visualization overlay').selectOption('seats');assert.notEqual(await canvas.evaluate(c=>c.toDataURL()),finalLayout,'seat locations render after worker completion');
+  await button('Close dialog').click();await page.getByLabel('View').selectOption('none');const finalLayout=await canvas.evaluate(c=>c.toDataURL());await page.getByLabel('View').selectOption('seats');assert.notEqual(await canvas.evaluate(c=>c.toDataURL()),finalLayout,'seat locations render after worker completion');
   await load(/Challenges/);await page.getByLabel('Select challenge').selectOption('budget');assert.equal(await budget(),'$0');await button('Settings').click();assert.equal(await dialog.getByLabel('Improvement budget (USD)').isDisabled(),true);assert.equal(await dialog.getByLabel('Student population').isDisabled(),true);await button('Done').click();await choose('Queue barrier');await clickCell(28,4);assert.equal(await budget(),'$0');
   await load(/Blank cafeteria/);assert.equal(await budget(),'$15,000');assert.equal(await button('Run simulation').isDisabled(),true);
   await load(/The Monday Rush/);assert.equal(await clock(),'0:00');assert.equal(await button('Results').isDisabled(),true);assert.equal(await button('10×').getAttribute('aria-pressed'),'true');

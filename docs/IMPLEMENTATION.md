@@ -31,6 +31,8 @@ Baseline comparison is session-scoped; configurations persist locally. If core i
 
 ## Testing
 
+See [LOGIC_AUDIT.md](LOGIC_AUDIT.md) for the December 29, 2026 independent audit, hand-calculated examples, expanded stress tests and current verification limits.
+
 `npm test` runs deterministic-repeat, valid path/obstacle, FIFO, exclusive seating, termination, service duration, optimizer constraint/ranking and default/500-student stress checks. `npm run build` typechecks and bundles. `tests/browser.mjs` is a Playwright regression test (start dev server on port 5173 and install Chromium using `npx playwright install chromium`; set CHROMIUM_PATH for a custom executable).
 
 ## Verified synthetic example (seed 42)
@@ -41,11 +43,11 @@ The Monday Rush, 300 students, 30-minute lunch, 15-minute minimum eating opportu
 |---|---:|---:|
 | Students served | 138/300 | 300/300 |
 | Adequate opportunity | 68/300 | 148/300 |
-| Average measured queue wait | 814.45 s | 414.86 s |
+| Average measured queue wait | 814.45 s | 414.95 s |
 | Peak station queue | 251 | 54 |
 | Additional fictional spending | $0 | $1,900 |
 
-The bounded search tested 18 configurations on seeds 42 and 43, then validated the selected recommendation on seed 44 (38 total simulations). It recommended one serving counter, two tables, staggered arrivals, and fastest estimated service. Adequate opportunity rose from 68 to 148 students on all three seeds; service coverage reached 300/300 on all three. Seed 42 aggregate queue time fell by 3,474.76 student-minutes (unfinished waits included). Results are not an empirical school forecast. This is illustrative synthetic output only. Tests passed for 300 and 500 students in the development environment. Automated tests include entrance metering, overflow cell protection, seed wrap-around, disabled modifications, evaluation counts and fallback verification. The browser regression also checks active overlays, cancellation, CSV/JSON export, validation, and viewport fit.
+The bounded search tested 18 configurations on seeds 42 and 43, then validated the selected recommendation on seed 44 (38 total simulations). It recommended one serving counter, two tables, staggered arrivals, and fastest estimated service. Adequate opportunity rose from 68 to 148 students on all three seeds; service coverage reached 300/300 on all three. Seed 42 aggregate queue time fell by 3,474.35 student-minutes (unfinished waits included). Results are not an empirical school forecast. This is illustrative synthetic output only. Tests passed for 300 and 500 students in the development environment. Automated tests include entrance metering, overflow cell protection, seed wrap-around, disabled modifications, evaluation counts and fallback verification. The browser regression also checks active overlays, cancellation, CSV/JSON export, validation, and viewport fit.
 
 The GitHub repository remains the source of truth. Vercel was deployed from the committed source because Vercel lacks a GitHub login connection for automatic deployment. Future changes must be deployed manually until the owner links GitHub in Vercel.
 
