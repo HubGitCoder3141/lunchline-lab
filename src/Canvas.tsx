@@ -5,7 +5,7 @@ import type {Simulation,Result} from './engine';
 export type Overlay='none'|'heat'|'queue'|'traffic'|'seats';
 export type Tool='select'|'move'|'delete'|Kind;
 const C=32,M=26;
-type Props={scenario:Scenario;simulation?:Simulation|null;result?:Result|null;revision?:number;overlay?:Overlay;tool?:Tool;rotation?:0|90|180|270;selected?:string|null;onCell?:(p:Point)=>void;mini?:boolean};
+type Props={scenario:Scenario;simulation?:Simulation|null;result?:Result|null;revision?:number;overlay?:Overlay;heatMax?:number;tool?:Tool;rotation?:0|90|180|270;selected?:string|null;onCell?:(p:Point)=>void;mini?:boolean};
 const colors=['#F0A541','#467F8E','#C65B42','#A88ECA','#5A916B','#D8B960','#365F84'];
 function rounded(ctx:CanvasRenderingContext2D,x:number,y:number,w:number,h:number,r:number,fill:string,stroke?:string){ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fillStyle=fill;ctx.fill();if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=1.5;ctx.stroke()}}
 function renderObject(ctx:CanvasRenderingContext2D,o:ObjectItem,selected:boolean,mini:boolean){
@@ -27,7 +27,7 @@ function renderObject(ctx:CanvasRenderingContext2D,o:ObjectItem,selected:boolean
  else{rounded(ctx,5,3,W-10,H-4,4,'#738c77','#486b55');ctx.fillStyle='#c9d4bf';ctx.fillRect(9,5,W-18,5);ctx.fillStyle='#f8f6ed';ctx.font='bold 11px sans-serif';ctx.textAlign='center';ctx.fillText('♻',W/2,22)}
  ctx.restore();
 }
-export function FloorCanvas({scenario:s,simulation:sim,result,revision,overlay='none',tool='select',rotation=0,selected,onCell,mini=false}:Props){
+export function FloorCanvas({scenario:s,simulation:sim,result,revision,overlay='none',heatMax,tool='select',rotation=0,selected,onCell,mini=false}:Props){
  const ref=useRef<HTMLCanvasElement>(null);const [hover,setHover]=useState<Point|null>(null);
  const logicalW=s.width*C+M*2,logicalH=s.height*C+M*2;
  useEffect(()=>{const canvas=ref.current;if(!canvas)return;const dpr=Math.min(2,window.devicePixelRatio||1);canvas.width=logicalW*dpr;canvas.height=logicalH*dpr;const ctx=canvas.getContext('2d');if(!ctx)return;ctx.scale(dpr,dpr);
@@ -35,9 +35,9 @@ export function FloorCanvas({scenario:s,simulation:sim,result,revision,overlay='
  rounded(ctx,M-7,M-7,s.width*C+14,s.height*C+14,7,'#78918a');rounded(ctx,M-3,M-3,s.width*C+6,s.height*C+6,3,'#f7f4e5','#4e6b66');
  for(let y=0;y<s.height;y++)for(let x=0;x<s.width;x++){ctx.fillStyle=(x+y)%2?'#f2eedf':'#f5f1e5';ctx.fillRect(M+x*C,M+y*C,C,C);ctx.strokeStyle='#deded0';ctx.lineWidth=.55;ctx.strokeRect(M+x*C,M+y*C,C,C)}
  const data=overlay==='heat'?(sim?.heat??result?.heat):overlay==='traffic'?(sim?.traffic??result?.traffic):null;
- if(data){const max=Math.max(1,...data);data.forEach((v,i)=>{if(!v)return;const p=v/max;ctx.fillStyle='rgba('+ (overlay==='heat'?'222,91,48':'40,128,138')+','+Math.min(.78,Math.sqrt(p)*.8)+')';ctx.fillRect(M+i%s.width*C,M+Math.floor(i/s.width)*C,C,C)})}
+ if(data){const max=heatMax??Math.max(1,...data);data.forEach((v,i)=>{if(!v)return;const p=v/max;ctx.fillStyle='rgba('+ (overlay==='heat'?'222,91,48':'40,128,138')+','+Math.min(.78,Math.sqrt(p)*.8)+')';ctx.fillRect(M+i%s.width*C,M+Math.floor(i/s.width)*C,C,C)})}
  // Architectural labels, drawn as part of the floor plan.
- if(!mini){ctx.font='600 10px sans-serif';ctx.fillStyle='#5d746c';ctx.textAlign='left';ctx.fillText('SERVICE ZONE',M+8,M+25);ctx.fillText('DINING FLOOR',M+8,M+8*C+19);ctx.textAlign='right';ctx.fillText(s.width+' × '+s.height+' CELLS',logicalW-M,logicalH-7)}
+ if(!mini){ctx.font='600 10px sans-serif';ctx.fillStyle='#5d746c';ctx.textAlign='left';ctx.fillText('SERVICE ZONE',M+4*C,M+18);ctx.fillText('DINING FLOOR',M+8,M+7*C+16);ctx.textAlign='right';ctx.fillText(s.width+' × '+s.height+' CELLS',logicalW-M,logicalH-7)}
  const nav=new Navigation(s);const stations=sim?.stations??s.objects.filter(o=>o.kind==='station').map(o=>({object:o,cells:nav.station(o),queue:[],overflowCells:[]}));
  if(overlay==='queue')for(const st of stations){for(const [i,c] of [...st.cells,...st.overflowCells.slice(0,Math.max(0,st.queue.length-st.cells.length))].entries()){ctx.strokeStyle=i<st.cells.length?'#6c9b8f':'#d16a45';ctx.setLineDash([4,3]);ctx.strokeRect(M+c%s.width*C+3,M+Math.floor(c/s.width)*C+3,C-6,C-6);ctx.setLineDash([]);ctx.fillStyle='#66857a';ctx.font='10px sans-serif';ctx.fillText(String(i+1),M+c%s.width*C+6,M+Math.floor(c/s.width)*C+12)}}
  for(const o of s.objects)renderObject(ctx,o,selected===o.id,mini);
@@ -45,7 +45,7 @@ export function FloorCanvas({scenario:s,simulation:sim,result,revision,overlay='
  if(sim&&overlay==='seats')for(const seat of sim.seats){const x=M+(seat.cell%s.width+.5)*C,y=M+(Math.floor(seat.cell/s.width)+.5)*C;ctx.fillStyle=seat.agent<0?'#77b88c':'#d09854';ctx.beginPath();ctx.arc(x,y,7,0,Math.PI*2);ctx.fill();ctx.fillStyle='#fff';ctx.font='bold 9px sans-serif';ctx.textAlign='center';ctx.fillText(seat.agent<0?'+':'•',x,y+3)}
  if(sim&&!mini){const stack=new Map<number,number>();for(const a of sim.agents){if(a.cell<0||a.state==='pending'||a.state==='exited')continue;const n=stack.get(a.cell)??0;stack.set(a.cell,n+1);const theta=n*2.4+a.id*.17;const offset=n?Math.min(11,4+n*1.2):0;const x=M+(a.cell%s.width+.5)*C+Math.cos(theta)*offset,y=M+(Math.floor(a.cell/s.width)+.5)*C+Math.sin(theta)*offset;ctx.fillStyle='#435d5833';ctx.beginPath();ctx.ellipse(x,y+5,6,3,0,0,Math.PI*2);ctx.fill();ctx.fillStyle=colors[a.id%colors.length];ctx.beginPath();ctx.roundRect(x-4.5,y-2,9,10,3);ctx.fill();ctx.fillStyle='#b68158';ctx.beginPath();ctx.arc(x,y-4,4.7,0,Math.PI*2);ctx.fill();ctx.fillStyle='#403e39';ctx.beginPath();ctx.arc(x,y-5.4,3.9,Math.PI,Math.PI*2);ctx.fill()}}
  if(hover&&onCell&&!mini){const o=tool in OBJECTS?{id:'preview',kind:tool as Kind,x:hover.x,y:hover.y,rotation,existing:false}:null;if(o){const [w,h]=dims(o);ctx.globalAlpha=.55;renderObject(ctx,o,false,false);ctx.globalAlpha=1;ctx.strokeStyle=placementError(s,o)?'#b64335':'#2d9078';ctx.lineWidth=2;ctx.strokeRect(M+hover.x*C,M+hover.y*C,w*C,h*C)}else{ctx.strokeStyle='#2d9078';ctx.lineWidth=2;ctx.strokeRect(M+hover.x*C,M+hover.y*C,C,C)}}
- },[s,sim,result,revision,overlay,hover,tool,rotation,selected,mini,logicalW,logicalH]);
+ },[s,sim,result,revision,overlay,heatMax,hover,tool,rotation,selected,mini,logicalW,logicalH]);
  function locate(e:React.PointerEvent<HTMLCanvasElement>){const r=e.currentTarget.getBoundingClientRect();const x=Math.floor(((e.clientX-r.left)*logicalW/r.width-M)/C),y=Math.floor(((e.clientY-r.top)*logicalH/r.height-M)/C);return x>=0&&x<s.width&&y>=0&&y<s.height?{x,y}:null}
  return <canvas className={mini?'floor mini':'floor'} ref={ref} aria-label="Interactive cafeteria floor plan" style={{aspectRatio:logicalW+'/'+logicalH,cursor:onCell?tool==='delete'?'crosshair':'pointer':'default'}} onPointerMove={e=>{if(onCell)setHover(locate(e))}} onPointerLeave={()=>setHover(null)} onPointerDown={e=>{const p=locate(e);if(p)onCell?.(p)}}/>;
 }

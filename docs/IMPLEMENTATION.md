@@ -33,6 +33,22 @@ Baseline comparison is session-scoped; configurations persist locally. A compari
 
 `npm test` runs deterministic-repeat, valid path/obstacle, FIFO, exclusive seating, termination, service duration, optimizer constraint/ranking and default/500-student stress checks. `npm run build` typechecks and bundles. `tests/browser.mjs` is an optional Playwright smoke test (start dev server on port 5173 and install Chromium using `npx playwright install chromium`; set CHROMIUM_PATH for a custom executable).
 
+## Verified synthetic example (seed 42)
+
+The Monday Rush, 300 students, 30-minute lunch, 15-minute minimum eating opportunity:
+
+| Metric | Baseline | Recommended |
+|---|---:|---:|
+| Students served | 136/300 | 300/300 |
+| Adequate opportunity | 65/300 | 148/300 |
+| Average measured queue wait | 900.24 s | 410.76 s |
+| Peak station queue | 279 | 53 |
+| Additional fictional spending | $0 | $1,900 |
+
+The bounded search tested 18 configurations, checked accepted improvements on seed 43, and recommended a counter, two tables, staggered arrivals, and fastest estimated service. This is illustrative synthetic output only. Tests passed for 300 and 500 students in the development environment. The live browser was used to confirm rendering, run completion, optimization, recommendation application, object placement, and undo. The local Playwright browser process could not run in the sandbox; the live browser check replaced that smoke test.
+
+The GitHub repository remains the source of truth. Vercel was deployed from the committed source because Vercel lacks a GitHub login connection for automatic deployment. Future changes must be deployed manually until the owner links GitHub in Vercel.
+
 ## AI assistance
 
 ChatGPT assisted with architecture, code implementation, UI design and test generation. The student creator should review and understand the code, test on their own device, gather anonymous school observations if permitted, and follow the hackathon's disclosure and submission requirements. No claims of real-world impact are made from synthetic output.
