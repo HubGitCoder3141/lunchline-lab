@@ -2,6 +2,10 @@
 
 **Less waiting. More eating.** An interactive school cafeteria simulation and optimization game designed to reduce lunch-line congestion and maximize student eating time. Built for Cosmo Hacks 2026.
 
+## v2.0
+
+A simplified workbench interface with IBM Plex Sans and IBM Plex Mono, fewer decorative labels, flatter panels, and unchanged simulation logic.
+
 ## Play online
 
 [Open LunchLine Lab](https://lunchline-lab.vercel.app/) — production website hosted on Vercel Hobby.
