@@ -1,16 +1,32 @@
 # LunchLine Lab
 
-An interactive school cafeteria simulation and optimization game designed to reduce lunch-line congestion and maximize student eating time.
+**Less waiting. More eating.** An interactive school cafeteria simulation and optimization game designed to reduce lunch-line congestion and maximize student eating time. Built for Cosmo Hacks 2026.
 
-Built for Cosmo Hacks 2026, LunchLine Lab explores how cafeteria layouts, staffing, service times, and student arrival patterns affect queues through an interactive simulation.
+## Play locally
 
-## Project documentation
+Requirements: Node.js 20.19+ or 22.12+ and npm.
 
-- [Product Requirements Document v1.0](docs/PRD.md)
+```sh
+npm ci
+npm run dev
+```
 
-## Status
+Open the local URL printed by Vite. To make a static distribution, run `npm run build`. Run automated engine and stress tests with `npm test`.
 
-Planning and documentation only. Application implementation has not started.
+## Play the lab
+
+1. **Design:** select, move, rotate, remove or place furniture on the floor plan.
+2. **Simulate:** watch the seeded students, or use **Finish run** to compute a complete lunch period in a Web Worker.
+3. **Analyze:** inspect service coverage, waiting times, eating opportunity, counter queues and congestion.
+4. **Optimize:** allow specific changes and search within the fictional budget. Compare the best result to the baseline and apply it.
+5. **Save:** store anonymous scenarios on your device or export/import versioned JSON.
+
+Three modes: sandbox, three challenges, and an anonymous real-school modeling mode. No accounts, cloud database, telemetry, AI tokens or paid APIs are required.
+
+## Documentation
+
+- [Original product requirements v1.0](docs/PRD.md)
+- [Architecture, testing, and current limitations](docs/IMPLEMENTATION.md)
 
 ## License
 
