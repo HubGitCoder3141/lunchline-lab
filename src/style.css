@@ -414,3 +414,9 @@ button:disabled {opacity:.42}
 .heat-toggle{background:transparent;border:1px solid #dadbe0;border-radius:7px;padding:5px 9px;color:#484850;font-size:12px;font-weight:500}
 .heat-toggle.on{color:#0058b0;background:#e8f2ff;border-color:#b9d8ff}
 .heat-toggle:hover{background:#edf2f9}
+/* Fit controls above the fold on desktop; below desktop, natural scroll is intentional. */
+@media(min-width:1001px){.floor:not(.mini){max-height:min(56vh,max(280px,calc(100dvh - 415px)),660px)}.canvas-header{min-height:48px;padding-block:10px}.scenario-bar{padding-block:18px 16px}}
+.results-summary .before-value{font:500 21px/1.2 system-ui;color:#62636b;letter-spacing:-.02em}
+.comparison-action{display:flex;justify-content:flex-end;margin:6px 0 15px}
+.compare-maps h3{margin-top:10px}
+@media(max-width:650px){.results-summary .before-value{font-size:16px}}
