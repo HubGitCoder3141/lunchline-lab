@@ -6,8 +6,7 @@ export class Navigation {
  neighbors(i:number):number[]{const x=i%this.w;return [x>0?i-1:-1,x<this.w-1?i+1:-1,i>=this.w?i-this.w:-1,i<this.w*(this.h-1)?i+this.w:-1].filter(n=>this.valid(n))}
  distance(a:number,b:number){return Math.abs(a%this.w-b%this.w)+Math.abs(Math.floor(a/this.w)-Math.floor(b/this.w))}
  path(a:number,b:number):number[]|null{
- if(a===b)return [];const ck=a+':'+b;if(this.cache.has(ck))return this.cache.get(ck)!;
- if(!this.valid(a)||!this.valid(b))return null;
+ if(!this.valid(a)||!this.valid(b))return null;if(a===b)return [];const ck=a+':'+b;if(this.cache.has(ck))return this.cache.get(ck)!;
  const open:number[]=[a],from=new Map<number,number>(),g=new Map<number,number>([[a,0]]),closed=new Set<number>();
  while(open.length){let k=0;for(let i=1;i<open.length;i++)if(g.get(open[i])!+this.distance(open[i],b)<g.get(open[k])!+this.distance(open[k],b))k=i;const u=open.splice(k,1)[0];
  if(u===b){const path:number[]=[];let p=b;while(p!==a){path.push(p);p=from.get(p)!}path.reverse();if(this.cache.size<30000)this.cache.set(ck,path);return path}
@@ -18,12 +17,35 @@ export class Navigation {
  ports(o:ObjectItem){return cells(o).map(p=>key(p,this.w)).filter(i=>this.valid(i))}
  station(o:ObjectItem):number[]{const [w,h]=dims(o),r=o.rotation;const x=o.x+Math.floor(w/2),y=o.y+Math.floor(h/2);const d=r===0?[0,1]:r===90?[-1,0]:r===180?[0,-1]:[1,0];const a:Point={x:d[0]===1?o.x+w:d[0]===-1?o.x-1:x,y:d[1]===1?o.y+h:d[1]===-1?o.y-1:y};const ids:number[]=[];for(let k=0;k<7;k++){const p={x:a.x+d[0]*k,y:a.y+d[1]*k};if(p.x<0||p.y<0||p.x>=this.w||p.y>=this.h||!this.valid(key(p,this.w)))break;ids.push(key(p,this.w))}return ids.length?ids:this.nearby(o).slice(0,1)}
 }
+export function reachableCells(nav:Navigation,start:number):Set<number>{
+ const visited=new Set<number>();if(!nav.valid(start))return visited;const queue=[start];visited.add(start);
+ for(let i=0;i<queue.length;i++)for(const n of nav.neighbors(queue[i]))if(!visited.has(n)){visited.add(n);queue.push(n)}
+ return visited;
+}
+export function layoutSeats(s:Scenario,nav=new Navigation(s)){
+ const doors=s.objects.filter(o=>o.kind==='entrance'||o.kind==='exit').flatMap(o=>nav.ports(o));
+ const queueCells=new Set(s.objects.filter(o=>o.kind==='station').flatMap(o=>nav.station(o)));
+ const reserved=new Set([...doors,...queueCells]);const entrances=s.objects.filter(o=>o.kind==='entrance').flatMap(o=>nav.ports(o));
+ const accessible=entrances.length?reachableCells(nav,entrances[0]):null;
+ const seats:{cell:number;table:string;agent:number}[]=[];
+ for(const t of s.objects.filter(o=>o.kind==='table')){
+   for(const cell of nav.nearby(t).filter(c=>!reserved.has(c)&&(!accessible||accessible.has(c))).slice(0,4)){
+     reserved.add(cell);seats.push({cell,table:t.id,agent:-1});
+   }
+ }
+ return seats;
+}
 export function layoutErrors(s:Scenario):string[]{
  const nav=new Navigation(s),errors:string[]=[];const entrances=s.objects.filter(o=>o.kind==='entrance').flatMap(o=>nav.ports(o)),exits=s.objects.filter(o=>o.kind==='exit').flatMap(o=>nav.ports(o));const stations=s.objects.filter(o=>o.kind==='station'),tables=s.objects.filter(o=>o.kind==='table');
  if(!entrances.length)errors.push('Add an accessible entrance.');if(!exits.length)errors.push('Add an accessible exit.');if(!stations.length)errors.push('Add a serving counter.');if(stations.length>10)errors.push('Use no more than ten serving counters.');if(!tables.length)errors.push('Add a dining table.');
- const reachable=(a:number[],b:number[])=>a.some(x=>b.some(y=>nav.path(x,y)!==null));
- for(const o of stations)if(!reachable(entrances,nav.station(o).slice(0,1)))errors.push('A serving counter cannot be reached from an entrance.');
- for(const o of tables)if(!reachable(entrances,nav.nearby(o)))errors.push('A dining table is inaccessible.');
- if(entrances.length&&exits.length&&!reachable(entrances,exits))errors.push('The exit is blocked.');
+ if(entrances.length){
+   const connected=reachableCells(nav,entrances[0]);
+   if(entrances.some(c=>!connected.has(c)))errors.push('An entrance is disconnected from the cafeteria.');
+   if(exits.some(c=>!connected.has(c)))errors.push('An exit is blocked.');
+   for(const o of stations)if(!connected.has(nav.station(o)[0]))errors.push('A serving counter cannot be reached from an entrance.');
+   const seats=layoutSeats(s,nav);
+   if(tables.length&&!seats.length)errors.push('No usable dining seats.');
+   if(tables.some(o=>!nav.nearby(o).some(c=>connected.has(c))))errors.push('A dining table is inaccessible.');
+ }
  return [...new Set(errors)]
 }

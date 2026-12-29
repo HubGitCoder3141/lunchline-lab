@@ -1,6 +1,6 @@
 import {describe,it,expect} from 'vitest';
 import {makeScenario,copy,placementError,validateImport,key,type Scenario} from '../src/model';
-import {Navigation,layoutErrors} from '../src/navigation';
+import {Navigation,layoutErrors,layoutSeats} from '../src/navigation';
 import {Simulation,percentile} from '../src/engine';
 import {candidates,optimize,rank} from '../src/optimizer';
 const small=()=>({...makeScenario(),students:25,minutes:15,eating:5,arrival:'simultaneous' as const,variation:0});
@@ -25,4 +25,17 @@ describe('v3 reliability',()=>{
  it('keeps reserved seats and door cells out of overflow slots',()=>{const sim=new Simulation(small());const protectedCells=new Set([...sim.entrances,...sim.exits,...sim.seats.map(s=>s.cell)]);expect(sim.stations.flatMap(s=>s.overflowCells).every(c=>!protectedCells.has(c))).toBe(true)});
  it('checks each seed and does not certify an unchanged baseline',()=>{const s=small();const o=optimize(s,1,false,false);expect(o.verified).toBe(false);expect(o.changes).toEqual([]);expect(o.validation).toHaveLength(3);expect(o.evaluations).toBe(4);expect(o.validation.every(v=>v.beforeAdequate===v.afterAdequate)).toBe(true)});
  it('honors disabled modifications and validates the unseen seed',()=>{const s={...small(),seed:2147483647};const o=optimize(s,6,false,false);expect(o.seeds).toEqual([2147483647,0,1]);expect(o.best.scenario.objects).toEqual(s.objects);expect(o.best.scenario.arrival).toBe(s.arrival);expect(o.validation.every(v=>v.afterAdequate>=v.beforeAdequate&&v.afterServed>=v.beforeServed)).toBe(true);expect(o.verified).toBe(o.changes.length>0)});
+});
+
+describe('integrity regressions',()=>{
+ it('rejects invalid identical navigation endpoints',()=>{const n=new Navigation(makeScenario());expect(n.path(-1,-1)).toBeNull();expect(n.path(0,0)).toEqual([])});
+ it('rejects imported budgets that omit the cost of newly built objects',()=>{const s=makeScenario();s.objects.push({id:'new-wall',kind:'wall',x:28,y:4,rotation:0,existing:false});expect(()=>validateImport(s)).toThrow(/spending|budget/i);s.spent=25;expect(validateImport(s).spent).toBe(25)});
+ it('rejects invalid observed data',()=>{expect(()=>validateImport({...makeScenario('real'),observedWait:-10})).toThrow();expect(()=>validateImport({...makeScenario('real'),observedNotes:17})).toThrow()});
+ it('rejects a disconnected entrance instead of stranding its students',()=>{const s=makeScenario();s.objects.push({id:'isolated-door',kind:'entrance',x:28,y:0,rotation:0,existing:true},...[[27,0],[28,1],[29,1]].map(([x,y],i)=>({id:'isolation-'+i,kind:'wall' as const,x,y,rotation:0 as const,existing:true})));expect(layoutErrors(s).some(e=>/entrance/i.test(e))).toBe(true)});
+ it('keeps optimizer generated IDs unique after moving an earlier recommendation',()=>{const s=small();s.objects.push({id:'optimized-counter-22-4',kind:'station',x:24,y:5,rotation:0,existing:false});s.spent=1500;for(const c of candidates(s,30)){expect(new Set(c.scenario.objects.map(o=>o.id)).size).toBe(c.scenario.objects.length);expect(()=>validateImport(c.scenario)).not.toThrow()}});
+});
+
+describe('shared capacity and evidence',()=>{
+ it('allocates only distinct, accessible seats away from doors and queue lanes',()=>{const s=makeScenario(),sim=new Simulation(s),seats=layoutSeats(s);expect(seats).toEqual(sim.seats);const excluded=new Set([...sim.entrances,...sim.exits,...sim.stations.flatMap(st=>st.cells)]);expect(seats.every(q=>!excluded.has(q.cell))).toBe(true);expect(new Set(seats.map(q=>q.cell)).size).toBe(seats.length);expect(sim.metrics().seats).toBe(seats.length)});
+ it('reports fewer actual seats when tables are obstructed',()=>{const s=makeScenario();s.objects.push(...[[2,7],[3,7],[2,9],[3,9],[1,8]].map(([x,y],i)=>({id:'obstacle-'+i,kind:'wall' as const,x,y,rotation:0 as const,existing:true})));expect(layoutErrors(s)).toEqual([]);const sim=new Simulation(s);expect(sim.metrics().seats).toBeLessThan(s.objects.filter(o=>o.kind==='table').length*4);expect(layoutSeats(s).length).toBe(sim.metrics().seats)});
 });

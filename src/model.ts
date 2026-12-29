@@ -24,6 +24,8 @@ export function cells(o:ObjectItem):Point[]{const [w,h]=dims(o);return Array.fro
 export const inBounds=(s:Scenario,p:Point)=>p.x>=0&&p.y>=0&&p.x<s.width&&p.y<s.height;
 export const blocked=(s:Scenario)=>new Set(s.objects.filter(o=>o.kind!=='entrance'&&o.kind!=='exit').flatMap(o=>cells(o).map(p=>key(p,s.width))));
 export function placementError(s:Scenario,o:ObjectItem){if(cells(o).some(p=>!inBounds(s,p)))return 'Keep the entire object inside the floor plan.';const occupied=new Set(s.objects.filter(x=>x.id!==o.id).flatMap(x=>cells(x).map(p=>key(p,s.width))));if(cells(o).some(p=>occupied.has(key(p,s.width))))return 'Objects cannot overlap.';return ''}
+export function uniqueObjectId(s:Scenario,stem:string){let id=stem,n=2;while(s.objects.some(o=>o.id===id))id=stem+'-'+n++;return id}
+export function purchaseError(s:Scenario,o:ObjectItem){if(s.spent+OBJECTS[o.kind].cost>s.budget)return 'Not enough improvement budget.';if(o.kind==='station'&&s.objects.filter(x=>x.kind==='station').length>=10)return 'Maximum ten serving counters.';return placementError(s,o)}
 export function makeScenario(mode:Mode='sandbox',challenge='rush'):Scenario {
  const objects:ObjectItem[]=[];const add=(kind:Kind,x:number,y:number,rotation:0|90|180|270=0)=>objects.push({id:kind+'-'+objects.length,kind,x,y,rotation,existing:true});
  add('entrance',1,0); add('exit',27,21);
@@ -42,7 +44,10 @@ export function validateImport(v:unknown):Scenario{
  const range=(n:unknown,a:number,b:number)=>typeof n==='number'&&Number.isFinite(n)&&n>=a&&n<=b;
  const integer=(n:unknown,a:number,b:number)=>range(n,a,b)&&Number.isInteger(n);
  if(s.version!==1||typeof s.name!=='string'||s.name.length>100||!integer(s.width,12,40)||!integer(s.height,10,30)||!integer(s.students,25,500)||!range(s.minutes,15,60)||!range(s.service,5,60)||!range(s.variation,0,1)||!range(s.window,0,20)||!range(s.eating,5,30)||!integer(s.seed,0,2147483647)||!range(s.budget,0,100000)||!range(s.spent,0,s.budget)||!Object.hasOwn(POLICIES,s.policy)||!Object.hasOwn(ARRIVALS,s.arrival)||!['sandbox','challenge','real'].includes(s.mode)||!Array.isArray(s.objects)||s.objects.length>600)throw Error('Scenario values or version are invalid.');
- const ids=new Set<string>();for(const o of s.objects){if(!o||typeof o.id!=='string'||ids.has(o.id)||!Object.hasOwn(OBJECTS,o.kind)||!integer(o.x,0,s.width-1)||!integer(o.y,0,s.height-1)||![0,90,180,270].includes(o.rotation)||typeof o.existing!=='boolean'||(o.service!==undefined&&!range(o.service,5,60)))throw Error('An object is invalid.');ids.add(o.id);const problem=placementError(s,o);if(problem)throw Error(problem)}
+ const ids=new Set<string>();for(const o of s.objects){if(!o||typeof o.id!=='string'||!o.id||o.id.length>200||ids.has(o.id)||!Object.hasOwn(OBJECTS,o.kind)||!integer(o.x,0,s.width-1)||!integer(o.y,0,s.height-1)||![0,90,180,270].includes(o.rotation)||typeof o.existing!=='boolean'||(o.service!==undefined&&!range(o.service,5,60)))throw Error('An object is invalid.');ids.add(o.id);const problem=placementError(s,o);if(problem)throw Error(problem)}
+ if(s.objects.filter(o=>!o.existing).reduce((sum,o)=>sum+OBJECTS[o.kind].cost,0)>s.spent)throw Error('Recorded spending cannot be less than the cost of purchased objects.');
+ if(s.observedWait!==undefined&&!range(s.observedWait,0,60))throw Error('Observed wait must be between 0 and 60 minutes.');
+ if(s.observedNotes!==undefined&&(typeof s.observedNotes!=='string'||s.observedNotes.length>2000))throw Error('Observed notes must be text, up to 2000 characters.');
  return copy(s)
 }
 export const duration=(seconds:number)=>!Number.isFinite(seconds)?'—':Math.floor(seconds/60)+':'+String(Math.floor(seconds%60)).padStart(2,'0');
