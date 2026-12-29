@@ -17,5 +17,12 @@ describe('engine',()=>{
 });
 describe('optimization',()=>{
  it('keeps budget and fixed inputs and returns legal candidates',()=>{const s=small();s.budget=0;for(const c of candidates(s,10)){expect(c.scenario.students).toBe(s.students);expect(c.scenario.minutes).toBe(s.minutes);expect(c.scenario.service).toBe(s.service);expect(c.scenario.spent).toBeLessThanOrEqual(s.budget);expect(layoutErrors(c.scenario)).toEqual([])}});
- it('retains baseline and never ranks final candidate worse',()=>{const s=small();const o=optimize(s,5);expect(rank(o.best.metrics,o.baseline.metrics)).toBeLessThanOrEqual(0);expect(o.seeds).toEqual([s.seed,s.seed+1]);expect(o.tested).toBeGreaterThan(0)});
+ it('retains baseline and never ranks final candidate worse',()=>{const s=small();const o=optimize(s,5);expect(rank(o.best.metrics,o.baseline.metrics)).toBeLessThanOrEqual(0);expect(o.seeds).toEqual([s.seed,s.seed+1,s.seed+2]);expect(o.tested).toBeGreaterThan(0)});
+});
+
+describe('v3 reliability',()=>{
+ it('meters simultaneous arrivals at the doors and counts outside students',()=>{const sim=new Simulation({...small(),students:100});sim.step();expect(sim.metrics().arrived).toBe(100);expect(sim.metrics().entryWaiting).toBeGreaterThan(0);expect(sim.agents.filter(a=>a.cell>=0).length).toBeLessThanOrEqual(sim.entrances.length);sim.run();expect(sim.metrics().entryWaiting).toBeGreaterThanOrEqual(0)});
+ it('keeps reserved seats and door cells out of overflow slots',()=>{const sim=new Simulation(small());const protectedCells=new Set([...sim.entrances,...sim.exits,...sim.seats.map(s=>s.cell)]);expect(sim.stations.flatMap(s=>s.overflowCells).every(c=>!protectedCells.has(c))).toBe(true)});
+ it('checks each seed and does not certify an unchanged baseline',()=>{const s=small();const o=optimize(s,1,false,false);expect(o.verified).toBe(false);expect(o.changes).toEqual([]);expect(o.validation).toHaveLength(3);expect(o.evaluations).toBe(4);expect(o.validation.every(v=>v.beforeAdequate===v.afterAdequate)).toBe(true)});
+ it('honors disabled modifications and validates the unseen seed',()=>{const s={...small(),seed:2147483647};const o=optimize(s,6,false,false);expect(o.seeds).toEqual([2147483647,0,1]);expect(o.best.scenario.objects).toEqual(s.objects);expect(o.best.scenario.arrival).toBe(s.arrival);expect(o.validation.every(v=>v.afterAdequate>=v.beforeAdequate&&v.afterServed>=v.beforeServed)).toBe(true);expect(o.verified).toBe(o.changes.length>0)});
 });
