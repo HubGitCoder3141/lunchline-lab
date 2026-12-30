@@ -1,36 +1,19 @@
-# LunchLine Lab
+# LunchLine Lab — Dawson High School
 
-LunchLine Lab is a browser-based cafeteria simulation and optimization lab for Cosmo Hacks 2026. Design a floor plan, watch individual students move and queue, detect bottlenecks, and compare a budget-constrained improvement against the original cafeteria.
+Dawson lunch lines reduce students' time for eating, tutoring and activities. LunchLine Lab helps students experiment with shorter lines by changing the floor plan, arrival timing, service speed and counter selection, then comparing simulated outcomes against the original Dawson setup.
 
-[Open the live lab](https://lunchline-lab.vercel.app/)
+## Start here
+The only default setup models four serving lines and a shared 60-minute Eagle Hour (student observations). The 400 meal buyers, 20-second mean serving time and five-minute early arrival rush are estimates, not measured Dawson statistics. The inherited illustrative 30×22 map has 35 tables with four usable seats each (140 estimated seats). The 15-minute eating target and 25% service variation are model assumptions. No A/B-specific arrivals or outdoor seating are modeled.
 
-## Demo workflow
+Move or add objects, run the simulation or run directly to the end, inspect queues and the occupancy heatmap, then compare. Reset Dawson restores the original setup. Results are simulated, not forecasts; no student records are collected.
 
-1. Load **The Monday Rush** (300 students on a 30×22 grid).
-2. Select or place objects, respecting the fictional improvement budget. Deleting an object does not refund purchases.
-3. Run, pause, restart, change playback speed (1×, 2×, 5×, 10×), or run to end. Toggle the heatmap to see accumulated occupancy.
-4. Optimize with or without building and staggered arrivals. Inspect the actual baseline and recommendation, then apply the validated result.
-5. Save a scenario locally or load a preset.
+## Technical implementation
+The TypeScript simulation advances individual agents every 0.5 simulated seconds, with seeded arrival and service variation, A* navigation, FIFO service queues, congestion and exclusive seating reservations. The default counter rule weighs walking time and estimated workload. Every experiment compares against the unmodified Dawson setup on five matched seeds (42–46). A shorter wait is called consistent only if every paired trial reduces waiting, the mean reduction exceeds the baseline's across-seed standard deviation, and neither service coverage nor adequate eating opportunity declines on any seed. This is a conservative heuristic, not statistical significance.
 
-## How it works
+Seed 42: 400 served, 17m 31s average queue wait, 400 with adequate eating opportunity; four lines served 101/100/100/99. 258 waited for a seat; all served students eventually reached a seat. This is not calibrated to a student's observed wait.
 
-The deterministic TypeScript engine advances independent students every 0.5 simulated seconds, using A* grid navigation, FIFO serving queues and exclusive seating reservations. It measures student service coverage, queue waits and adequate eating opportunity. The optimizer searches a bounded set of permitted layouts and policies, comparing each against the baseline on two paired random seeds, then validating the winner on a separate holdout seed. It keeps the baseline when no qualifying improvement is found. These are synthetic experiments, not measured school outcomes or a globally optimal design.
+## Run
+npm ci; npm run dev; npm test; npm run build.
 
-## Run locally
-
-Node.js 20.19+ or 22.12+ and npm.
-
-```sh
-npm ci
-npm run dev
-npm test
-npm run build
-```
-
-For browser regression testing, start the dev server first, install Chromium with `npx playwright install chromium`, then run `node tests/browser.mjs`. Set `CHROMIUM_PATH` for an existing Chromium executable. Set `BASE_URL` to test another deployment.
-
-## AI Tools Disclosure
-
-ChatGPT assisted with architectural reasoning, implementation, UI simplification, documentation and automated tests. The project uses custom deterministic simulation and heuristic optimization, not a runtime generative AI service. The creator should verify and understand the code and disclose assistance as required by the event. No paid API, backend or student personal data is needed.
-
-See the [original PRD](docs/PRD.md), [implementation notes](docs/IMPLEMENTATION.md), and [design decisions](docs/DESIGN.md). Licensed under [MIT](LICENSE).
+## AI disclosure
+ChatGPT assisted with architecture, coding, debugging, testing, and drafting documentation. The simulation uses deterministic algorithms, not a runtime AI service. No paid API or backend is required.

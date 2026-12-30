@@ -27,18 +27,15 @@ export const blocked=(s:Scenario)=>new Set(s.objects.filter(o=>o.kind!=='entranc
 export function placementError(s:Scenario,o:ObjectItem){if(cells(o).some(p=>!inBounds(s,p)))return 'Keep the entire object inside the floor plan.';const occupied=new Set(s.objects.filter(x=>x.id!==o.id).flatMap(x=>cells(x).map(p=>key(p,s.width))));if(cells(o).some(p=>occupied.has(key(p,s.width))))return 'Objects cannot overlap.';return ''}
 export function uniqueObjectId(s:Scenario,stem:string){let id=stem,n=2;while(s.objects.some(o=>o.id===id))id=stem+'-'+n++;return id}
 export function purchaseError(s:Scenario,o:ObjectItem){if(s.objects.length>=MAX_OBJECTS)return "Maximum "+MAX_OBJECTS+" objects per floor plan.";if(s.spent+OBJECTS[o.kind].cost>s.budget)return 'Not enough improvement budget.';if(o.kind==='station'&&s.objects.filter(x=>x.kind==='station').length>=10)return 'Maximum ten serving counters.';return placementError(s,o)}
-export function makeScenario(mode:Mode='sandbox',challenge='rush'):Scenario {
+export function makeScenario():Scenario {
  const objects:ObjectItem[]=[];const add=(kind:Kind,x:number,y:number,rotation:0|90|180|270=0)=>objects.push({id:kind+'-'+objects.length,kind,x,y,rotation,existing:true});
  add('entrance',1,0); add('exit',27,21);
- add('station',4,2);add('station',10,2);add('station',16,2);
+ add('station',4,2);add('station',10,2);add('station',16,2);add('station',22,2);
  for (const y of [8,11,14,17,20]) for(const x of [2,6,10,14,18,22,26]) add('table',x,y);
- add('trash',21,2);add('wall',0,4);add('wall',0,5);
- const s:Scenario={version:1,name:'The Monday Rush',width:30,height:22,objects,students:300,minutes:30,service:12,variation:0.25,arrival:'rush',window:5,eating:15,policy:'nearest',seed:42,budget:3500,spent:0,mode};
- if(mode==='challenge'){s.challenge=challenge;s.students=challenge==='balance'?200:challenge==='budget'?160:180;s.name=challenge==='balance'?'Double Trouble':challenge==='budget'?'Budget Crisis':'Lunch Rush';if(challenge==='balance')s.objects=s.objects.filter(o=>o.kind!=='station'||o.x!==16);if(challenge==='budget')s.budget=0;}
- if(mode==='real'){s.name='My school cafeteria';s.observedNotes='All inputs initially estimated.'}
+ add('wall',0,4);add('wall',0,5);
+ const s:Scenario={version:1,name:'Dawson High School',width:30,height:22,objects,students:400,minutes:60,service:20,variation:0.25,arrival:'rush',window:5,eating:15,policy:'fastest',seed:42,budget:3500,spent:0,mode:'sandbox'};
  return s
 }
-export function emptyScenario():Scenario {const s=makeScenario();return {...s,name:'Untitled cafeteria',objects:[],budget:15000}}
 function validateScenario(v:unknown,minStudents:number,maxStudents:number):Scenario{
  if(!v||typeof v!=='object')throw Error('Invalid scenario file.');
  const s=v as Scenario;
