@@ -18,4 +18,4 @@ npm ci; npm run dev; npm test; npm run build.
 ## AI disclosure
 ChatGPT assisted with architecture, coding, debugging, testing, and drafting documentation. The simulation uses deterministic algorithms, not a runtime AI service. No paid API or backend is required.
 
-Share a setup using the header link icon or the results' Share this idea proposal. Links contain only layout and editable experiment settings, validate on opening, and recalculate results. Invalid setup links restore Dawson.
+Copy setup code or use the code in the results' Share this idea proposal. The code contains only numeric layout and editable settings. Paste it into Load setup code to validate the layout and recalculate every result. Invalid codes leave the current setup unchanged.
