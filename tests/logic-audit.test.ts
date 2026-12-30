@@ -2,6 +2,7 @@ import {describe,it,expect} from 'vitest';
 import {Simulation,DT,percentile,rng,diagnose,occupiedOverflowSlots} from '../src/engine';
 import {makeScenario,copy,validateImport,comparisonFair,purchaseError,placementError,key,type Scenario,type ObjectItem} from '../src/model';
 import {Navigation,layoutErrors,layoutSeats} from '../src/navigation';
+import {candidates,optimize,rank} from '../src/optimizer';
 
 const item=(id:string,kind:ObjectItem['kind'],x:number,y:number,rotation:ObjectItem['rotation']=0):ObjectItem=>({id,kind,x,y,rotation,existing:true});
 const tiny=(students=1):Scenario=>({...makeScenario(),name:'Hand audit',width:12,height:10,students,minutes:15,service:5,variation:0,arrival:'simultaneous',window:0,eating:5,budget:3500,objects:[
@@ -68,6 +69,10 @@ describe('observed logic defects',()=>{
   // admitted at .5, occupancy covers the whole 900.06s horizon in the discrete model
   close(sim.heat.reduce((a,b)=>a+b,0),900.06);
  });
+ it('considers an affordable single table in a seat-constrained layout',()=>{
+  const s=tiny(25);s.budget=200;
+  expect(candidates(s,30,false,true).some(c=>c.scenario.objects.filter(o=>o.kind==='table').length===2&&c.scenario.spent===200)).toBe(true);
+ });
 });
 
 describe('stress and independent invariants at every tick',()=>{
@@ -132,6 +137,13 @@ describe('stress and independent invariants at every tick',()=>{
   for(const speed of [1,2,5,10]){const sim=new Simulation(s);while(!sim.done)sim.advance(speed);expect(sim.result()).toEqual(expected)}
   expect(new Simulation(copy(s)).run()).toEqual(expected);
  });
+ it('optimizer on poor valid layouts: respects constraints and independently reproduces every paired trial',()=>{
+  for(const budget of [0,200,3500]){
+   const s=tiny(60);s.budget=budget;const r=optimize(s,12,true,true);
+   expect(r.best.scenario.spent).toBeLessThanOrEqual(budget);expect(layoutErrors(r.best.scenario)).toEqual([]);expect(rank(r.best.metrics,r.baseline.metrics)).toBeLessThanOrEqual(0);
+   for(const v of r.validation){const a=new Simulation({...s,seed:v.seed}).run().metrics,b=new Simulation({...r.best.scenario,seed:v.seed}).run().metrics;expect(v).toMatchObject({beforeAdequate:a.adequate,afterAdequate:b.adequate,beforeServed:a.served,afterServed:b.served,beforeWait:a.avgWait,afterWait:b.avgWait});expect(b.adequate).toBeGreaterThanOrEqual(a.adequate);expect(b.served).toBeGreaterThanOrEqual(a.served);expect(rank(b,a)).toBeLessThanOrEqual(0)}
+  }
+ },120000);
 });
 
 it('keeps each overflow lane at its advertised 35-slot maximum',()=>{
@@ -195,6 +207,17 @@ it('counts seat wait as elapsed time, not an extra tick when a student is still 
  expect(r.metrics.seatWait).toBe(sim.limit-waiting[0].served);
 });
 
+it('independently reruns every Monday Rush recommendation seed and checks full primary results',()=>{
+ const s=makeScenario(),o=optimize(s,18);
+ expect(o.verified).toBe(true);expect(o.tested).toBe(18);expect(o.evaluations).toBe(38);
+ expect(o.baseline).toEqual(new Simulation(s).run());expect(o.best).toEqual(new Simulation(o.best.scenario).run());
+ expect(layoutErrors(o.best.scenario)).toEqual([]);expect(o.best.scenario.spent).toBeLessThanOrEqual(s.budget);
+ expect(comparisonFair(s,o.best.scenario)).toBe(true);
+ for(const v of o.validation){const b=new Simulation({...s,seed:v.seed}).run().metrics,a=new Simulation({...o.best.scenario,seed:v.seed}).run().metrics;
+  expect(v).toEqual({seed:v.seed,beforeAdequate:b.adequate,afterAdequate:a.adequate,beforeServed:b.served,afterServed:a.served,beforeWait:b.avgWait,afterWait:a.avgWait,beforeMeasured:b.measured,afterMeasured:a.measured,beforeStudentWait:b.studentWait,afterStudentWait:a.studentWait});
+  expect(a.adequate).toBeGreaterThanOrEqual(b.adequate);expect(a.served).toBeGreaterThanOrEqual(b.served);expect(rank(a,b)).toBeLessThanOrEqual(0);
+ }
+},120000);
 
 it('queue overlay marks overflow when the service front is occupied',()=>{
  const s=tiny(2);s.objects.push(item('wall','wall',3,4));const sim=new Simulation(s);fixedWalk(sim);sim.agents[1].arrival=3;sim.advance(6);
